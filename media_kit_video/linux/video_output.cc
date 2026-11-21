@@ -10,6 +10,8 @@
 #include "include/media_kit_video/texture_gl.h"
 #include "include/media_kit_video/texture_sw.h"
 
+#include <cstddef>
+
 #include <epoxy/egl.h>
 #include <epoxy/glx.h>
 #include <gdk/gdkwayland.h>
@@ -25,6 +27,7 @@ struct _VideoOutput {
   guint32 sw_frame_width;
   guint32 sw_frame_height;
   TextureSW* texture_sw;
+  GSource* sw_render_source;
   GMutex mutex; /* Only used in S/W rendering. */
   mpv_handle* handle;
   mpv_render_context* render_context;
@@ -85,6 +88,13 @@ static void video_output_dispose(GObject* object) {
   }
   // S/W
   if (self->texture_sw) {
+    // The manager disposes on the GTK context that dispatches this source.
+    // Disconnecting mpv above waits for an in-flight wakeup to finish.
+    if (self->sw_render_source != nullptr) {
+      g_source_destroy(self->sw_render_source);
+      g_clear_pointer(&self->sw_render_source, g_source_unref);
+    }
+    texture_sw_detach(self->texture_sw);
     fl_texture_registrar_unregister_texture(self->texture_registrar,
                                             FL_TEXTURE(self->texture_sw));
     g_mutex_lock(&self->mutex);
@@ -113,6 +123,7 @@ static void video_output_init(VideoOutput* self) {
   self->egl_context = EGL_NO_CONTEXT;
   self->egl_surface = EGL_NO_SURFACE;
   self->texture_sw = NULL;
+  self->sw_render_source = nullptr;
   self->pixel_buffer = NULL;
   self->sw_frame_width = self->sw_frame_height = 0;
   self->handle = NULL;
@@ -126,6 +137,44 @@ static void video_output_init(VideoOutput* self) {
   self->destroyed = FALSE;
   g_mutex_init(&self->mutex);
 }
+
+#ifdef MPV_RENDER_API_TYPE_SW
+static gboolean render_software_frame(gpointer data) {
+  auto* self = static_cast<VideoOutput*>(data);
+  // Disarm before rendering so an update during this frame schedules another.
+  g_source_set_ready_time(self->sw_render_source, -1);
+  g_mutex_lock(&self->mutex);
+  const gint64 width = video_output_get_width(self);
+  const gint64 height = video_output_get_height(self);
+  if (width > 0 && height > 0 && width <= SW_RENDERING_MAX_WIDTH &&
+      height <= SW_RENDERING_MAX_HEIGHT) {
+    gint32 size[]{static_cast<gint32>(width), static_cast<gint32>(height)};
+    std::size_t pitch = 4 * static_cast<std::size_t>(width);
+    mpv_render_param params[]{
+        {MPV_RENDER_PARAM_SW_SIZE, size},
+        {MPV_RENDER_PARAM_SW_FORMAT, (void*)"rgb0"},
+        {MPV_RENDER_PARAM_SW_STRIDE, &pitch},
+        {MPV_RENDER_PARAM_SW_POINTER, self->pixel_buffer},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    if (mpv_render_context_render(self->render_context, params) == 0) {
+      self->sw_frame_width = static_cast<guint32>(width);
+      self->sw_frame_height = static_cast<guint32>(height);
+      fl_texture_registrar_mark_texture_frame_available(
+          self->texture_registrar, FL_TEXTURE(self->texture_sw));
+    }
+  }
+  g_mutex_unlock(&self->mutex);
+  return G_SOURCE_CONTINUE;
+}
+
+// Only mpv's wakeup makes the source ready. A regular idle source would
+// dispatch continuously while attached, including when playback is paused.
+static GSourceFuncs sw_source_funcs = {
+    nullptr, nullptr,
+    [](GSource*, GSourceFunc callback, gpointer data) { return callback(data); },
+    nullptr, nullptr, nullptr};
+#endif
 
 VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
                               FlView* view,
@@ -277,43 +326,14 @@ VideoOutput* video_output_new(FlTextureRegistrar* texture_registrar,
       };
       if (mpv_render_context_create(&self->render_context, self->handle,
                                     params) == 0) {
+        self->sw_render_source = g_source_new(&sw_source_funcs, sizeof(GSource));
+        g_source_set_priority(self->sw_render_source, G_PRIORITY_DEFAULT_IDLE);
+        g_source_set_callback(self->sw_render_source, render_software_frame, self, nullptr);
+        g_source_attach(self->sw_render_source, nullptr);
         mpv_render_context_set_update_callback(
             self->render_context,
-            [](void* data) {
-              gdk_threads_add_idle(
-                  [](gpointer data) -> gboolean {
-                    VideoOutput* self = (VideoOutput*)data;
-                    if (self->destroyed) {
-                      return FALSE;
-                    }
-                    g_mutex_lock(&self->mutex);
-                    gint64 width = video_output_get_width(self);
-                    gint64 height = video_output_get_height(self);
-                    if (width > 0 && height > 0 &&
-                        width <= SW_RENDERING_MAX_WIDTH &&
-                        height <= SW_RENDERING_MAX_HEIGHT) {
-                      gint32 size[]{(gint32)width, (gint32)height};
-                      gint32 pitch = 4 * (gint32)width;
-                      mpv_render_param params[]{
-                          {MPV_RENDER_PARAM_SW_SIZE, size},
-                          {MPV_RENDER_PARAM_SW_FORMAT, (void*)"rgb0"},
-                          {MPV_RENDER_PARAM_SW_STRIDE, &pitch},
-                          {MPV_RENDER_PARAM_SW_POINTER, self->pixel_buffer},
-                          {MPV_RENDER_PARAM_INVALID, (void*)0},
-                      };
-                      mpv_render_context_render(self->render_context, params);
-                      self->sw_frame_width = static_cast<guint32>(width);
-                      self->sw_frame_height = static_cast<guint32>(height);
-                      fl_texture_registrar_mark_texture_frame_available(
-                          self->texture_registrar,
-                          FL_TEXTURE(self->texture_sw));
-                    }
-                    g_mutex_unlock(&self->mutex);
-                    return FALSE;
-                  },
-                  data);
-            },
-            self);
+            [](void* source) { g_source_set_ready_time(static_cast<GSource*>(source), 0); },
+            self->sw_render_source);
       }
     }
   }

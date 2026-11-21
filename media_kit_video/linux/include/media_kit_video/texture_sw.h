@@ -26,6 +26,9 @@ G_DECLARE_FINAL_TYPE(TextureSW,
 
 TextureSW* texture_sw_new(VideoOutput* video_output);
 
+// Stop raster callbacks from accessing the closing output.
+void texture_sw_detach(TextureSW* self);
+
 gboolean texture_sw_copy_pixels(FlPixelBufferTexture* texture,
                                 const guint8** buffer,
                                 guint32* width,

@@ -47,6 +47,7 @@ jobs:
           cmake -S native/linux-plugin-smoke -B build/linux-plugin-smoke -G Ninja \
             -DFLUTTER_ENGINE_SDK="$PWD/build/flutter-engine" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/linux-plugin-smoke -j 4
+          ctest --test-dir build/linux-plugin-smoke --output-on-failure
           cmake --install build/linux-plugin-smoke --prefix "$PWD/build/plugin-bundle"
           plugin=build/plugin-bundle/lib/libmedia_kit_video_plugin.so
           readelf -d "$plugin" | tee build/native-linux/plugin-dynamic.txt

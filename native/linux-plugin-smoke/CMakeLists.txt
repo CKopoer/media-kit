@@ -24,3 +24,16 @@ if("PkgConfig::mpv" IN_LIST video_libs)
 endif()
 install(TARGETS media_kit_video_plugin DESTINATION lib COMPONENT Runtime)
 install(FILES "${MEDIA_KIT_LINUX_MPV}/libmpv.so.2" DESTINATION lib COMPONENT Runtime)
+
+enable_testing()
+pkg_check_modules(EPOXY REQUIRED IMPORTED_TARGET epoxy)
+set(video_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../media_kit_video/linux")
+add_executable(software_output_test software_output_test.cc
+  "${video_dir}/video_output.cc" "${video_dir}/texture_gl.cc" "${video_dir}/texture_sw.cc")
+apply_standard_settings(software_output_test)
+add_dependencies(software_output_test media_kit_linux_mpv)
+target_include_directories(software_output_test PRIVATE
+  "${video_dir}" "${MEDIA_KIT_LINUX_MPV}/install/include")
+target_link_libraries(software_output_test PRIVATE
+  flutter PkgConfig::EPOXY "${MEDIA_KIT_LINUX_MPV}/libmpv.so.2")
+add_test(NAME linux_software_output COMMAND software_output_test)
