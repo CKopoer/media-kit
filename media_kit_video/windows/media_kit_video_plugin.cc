@@ -32,7 +32,8 @@ MediaKitVideoPlugin::MediaKitVideoPlugin(
 }
 
 MediaKitVideoPlugin::~MediaKitVideoPlugin() {
-  channel_->SetMethodCallHandler(nullptr);
+  // The registrar owns the handler until engine teardown. The Windows engine
+  // has already detached its messenger when it destroys registered plugins.
   video_output_manager_.reset();
   DrainMainThreadTasks();
   ::DestroyWindow(task_window_);

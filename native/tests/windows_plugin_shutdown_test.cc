@@ -11,7 +11,7 @@
 #include "thread_pool.h"
 
 struct Lifecycle {
-  std::promise<void> creating, release_create, handler_removed;
+  std::promise<void> creating, release_create, manager_retiring;
   std::promise<void> rendering, release_render;
   std::atomic<bool> window_alive{true};
   std::vector<int> manager_events, platform_replies;
@@ -70,7 +70,13 @@ class VideoOutput {
 #include "video_output_manager.cc"
 
 struct Channel {
-  void SetMethodCallHandler(std::nullptr_t) { lifecycle.handler_removed.set_value(); }
+  void SetMethodCallHandler(std::nullptr_t) {
+    assert(false && "The engine has already disconnected the messenger");
+  }
+};
+struct ObservedOutputManager : VideoOutputManager {
+  using VideoOutputManager::VideoOutputManager;
+  ~ObservedOutputManager() { lifecycle.manager_retiring.set_value(); }
 };
 auto GetCurrentThreadId() { return std::this_thread::get_id(); }
 void PostMessageW(int, int, int, int) { assert(lifecycle.window_alive); }
@@ -95,8 +101,8 @@ class MediaKitVideoPlugin {
   std::queue<std::function<void()>> main_thread_tasks_;
   std::mutex main_thread_tasks_mutex_;
   std::unique_ptr<Channel> channel_ = std::make_unique<Channel>();
-  std::unique_ptr<VideoOutputManager> video_output_manager_ =
-      std::make_unique<VideoOutputManager>(nullptr);
+  std::unique_ptr<ObservedOutputManager> video_output_manager_ =
+      std::make_unique<ObservedOutputManager>(nullptr);
 };
 #include "shutdown_methods.inc"
 
@@ -114,7 +120,7 @@ int main() {
                  [owner](bool ok) { assert(ok); owner->QueueReply(5); });
 
   std::thread release_work([] {
-    lifecycle.handler_removed.get_future().wait();
+    lifecycle.manager_retiring.get_future().wait();
     assert(lifecycle.window_alive);
     lifecycle.release_create.set_value();
     lifecycle.rendering.get_future().wait();
