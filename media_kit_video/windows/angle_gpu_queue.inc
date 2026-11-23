@@ -20,28 +20,10 @@ ID3D11Device *BiliSailAngleDevice(EGLDisplay display) {
   return reinterpret_cast<ID3D11Device *>(d3d_device);
 }
 
-class BiliSailMutexLock {
-public:
-  explicit BiliSailMutexLock(HANDLE mutex) : mutex_(mutex) {
-    const auto result = WaitForSingleObject(mutex_, INFINITE);
-    if (result != WAIT_OBJECT_0 && result != WAIT_ABANDONED) {
-      throw std::runtime_error("Unable to lock video GPU commands.");
-    }
-  }
-  ~BiliSailMutexLock() { ReleaseMutex(mutex_); }
-  BiliSailMutexLock(const BiliSailMutexLock &) = delete;
-  BiliSailMutexLock &operator=(const BiliSailMutexLock &) = delete;
-
-private:
-  HANDLE mutex_;
-};
-
 class BiliSailCurrentGlScope {
 public:
   explicit BiliSailCurrentGlScope(ANGLESurfaceManager &surface)
-      : surface_(surface) {
-    surface_.MakeCurrent(true);
-  }
+      : surface_(surface) {}
   ~BiliSailCurrentGlScope() { surface_.MakeCurrent(false); }
   BiliSailCurrentGlScope(const BiliSailCurrentGlScope &) = delete;
   BiliSailCurrentGlScope &operator=(const BiliSailCurrentGlScope &) = delete;
@@ -59,36 +41,37 @@ bool ANGLESurfaceManager::UseAngleDevice() {
   if (FAILED(device->QueryInterface(IID_PPV_ARGS(&multithread))))
     return false;
   multithread->SetMultithreadProtected(TRUE);
-  device->AddRef();
   d3d_11_device_ = device;
-  device->GetImmediateContext(&d3d_11_device_context_);
-  uses_angle_device_ = true;
+  Microsoft::WRL::ComPtr<IDXGIDevice> dxgi_device;
+  if (SUCCEEDED(d3d_11_device_.As(&dxgi_device))) {
+    dxgi_device->SetGPUThreadPriority(5);  // Must be in interval [-7, 7].
+  }
+
+  auto level = d3d_11_device_->GetFeatureLevel();
+  std::cout << "media_kit: ANGLESurfaceManager: Direct3D Feature Level: "
+            << (((unsigned)level) >> 12) << "_"
+            << ((((unsigned)level) >> 8) & 0xf) << std::endl;
   return true;
 }
 
-void ANGLESurfaceManager::Draw(std::function<void()> callback) {
-  const BiliSailMutexLock lock(mutex_);
+bool ANGLESurfaceManager::Draw(std::function<void()> callback) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (!MakeCurrent(true)) return false;
   const BiliSailCurrentGlScope current(*this);
   callback();
   SwapBuffers();
   ++draw_revision_;
   has_frame_ = true;
+  return true;
 }
 
 HANDLE ANGLESurfaceManager::Read() {
-  const BiliSailMutexLock lock(mutex_);
-  const auto frame = snapshot_.Capture(internal_d3d_11_texture_2D_.Get(),
-                                       draw_revision_);
+  std::lock_guard<std::mutex> lock(mutex_);
+  const auto frame = snapshot_.Capture(render_texture_.Get(), draw_revision_);
   return frame ? frame->handle : nullptr;
 }
 
 void ANGLESurfaceManager::SwapBuffers() {
-  if (uses_angle_device_) {
-    // Submit rendering on the same queue used by the snapshot copy. Read()
-    // verifies GPU completion before publishing the immutable allocation.
-    glFlush();
-  } else {
-    // A legacy producer on another device still needs the original barrier.
-    glFinish();
-  }
+  // Rendering and snapshot copies use the same protected D3D11 device queue.
+  glFlush();
 }

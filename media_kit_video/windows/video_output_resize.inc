@@ -2,8 +2,10 @@
 void VideoOutput::Resize(int64_t required_width, int64_t required_height) {
   std::lock_guard<std::mutex> lock(textures_mutex_);
   if (surface_manager_ != nullptr) {
-    surface_manager_->SetSize(static_cast<int32_t>(required_width),
-                              static_cast<int32_t>(required_height));
+    if (!surface_manager_->SetSize(static_cast<int32_t>(required_width),
+                                   static_cast<int32_t>(required_height))) {
+      return;  // Keep rendering at the published size and retry on the next update.
+    }
     // Complete the paused/current frame's redraw before a consumer can acquire
     // the new allocation. Later GPU work remains on the same ordered context.
     if (render_context_ != nullptr) {

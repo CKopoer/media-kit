@@ -91,8 +91,14 @@ void VideoOutput::RenderQueued() {
     }
     rendering_ = true;
   }
-  CheckAndResize();
-  Render();
+  try {
+    CheckAndResize();
+    Render();
+  } catch (const std::exception& error) {
+    std::cerr << "media_kit: video render failed: " << error.what() << std::endl;
+  } catch (...) {
+    std::cerr << "media_kit: video render failed" << std::endl;
+  }
   std::lock_guard<std::mutex> lock(render_tasks_mutex_);
   rendering_ = false;
   if (destroyed_ || !render_again_) {

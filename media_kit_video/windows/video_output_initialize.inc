@@ -13,7 +13,9 @@ void VideoOutput::Initialize() {
         surface_manager_ = std::make_unique<ANGLESurfaceManager>(
             static_cast<int32_t>(width_.value_or(1)),
             static_cast<int32_t>(height_.value_or(1)));
-        surface_manager_->MakeCurrent(true);
+        if (!surface_manager_->MakeCurrent(true)) {
+          throw std::runtime_error("Unable to bind the ANGLE render context.");
+        }
         mpv_opengl_init_params gl_init_params{
             [](auto, auto name) {
               return reinterpret_cast<void*>(eglGetProcAddress(name));

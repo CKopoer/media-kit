@@ -26,15 +26,21 @@ class WindowsEGLSurfaceTest(unittest.TestCase):
         if not compiler:
             self.skipTest("A C++17 compiler is needed for the EGL lifecycle test")
         source = (ROOT / "media_kit_video/windows/angle_surface_manager.cc").read_text()
+        queue = (ROOT / "media_kit_video/windows/angle_gpu_queue.inc").read_text()
         signatures = (
-            "void ANGLESurfaceManager::MakeCurrent(",
+            "bool ANGLESurfaceManager::SetSize(",
+            "bool ANGLESurfaceManager::MakeCurrent(",
+            "bool ANGLESurfaceManager::CreateEGLContext(",
+            "EGLSurface ANGLESurfaceManager::CreateEGLSurface(",
+            "bool ANGLESurfaceManager::CreateD3DTexture(",
             "void ANGLESurfaceManager::CleanUp(",
-            "bool ANGLESurfaceManager::CreateAndBindEGLSurface(",
         )
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             (output / "egl_surface_methods.inc").write_text(
-                "\n".join(method(source, name) for name in signatures), encoding="utf-8")
+                "\n".join(method(source, name) for name in signatures)
+                + method(queue, "class BiliSailCurrentGlScope") + ";\n"
+                + method(queue, "bool ANGLESurfaceManager::Draw("), encoding="utf-8")
             binary = output / "egl-surface-test.exe"
             subprocess.run([
                 compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",

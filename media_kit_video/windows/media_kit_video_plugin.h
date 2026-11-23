@@ -35,6 +35,7 @@ class MediaKitVideoPlugin : public flutter::Plugin {
  private:
   static constexpr UINT kMainThreadTaskMessage = WM_APP + 1001;
   void InitializeMainThreadTasks();
+  void DrainMainThreadTasks();
   void RunOnMainThread(std::function<void()> task);
   static LRESULT CALLBACK MainThreadWindowProc(HWND, UINT, WPARAM, LPARAM);
   DWORD platform_thread_ = 0;

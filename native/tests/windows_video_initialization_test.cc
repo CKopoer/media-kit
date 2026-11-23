@@ -11,6 +11,7 @@
 namespace {
 struct Scenario {
   bool angle_fails = false;
+  bool bind_fails = false;
   bool gl_fails = false;
   bool sw_fails = false;
   bool resize_fails = false;
@@ -85,7 +86,7 @@ class ANGLESurfaceManager {
     ++scenario.surfaces;
   }
   ~ANGLESurfaceManager() { --scenario.surfaces; }
-  void MakeCurrent(bool) {}
+  bool MakeCurrent(bool value) { return !value || !scenario.bind_fails; }
 };
 
 class VideoOutput {
@@ -115,19 +116,20 @@ class VideoOutput {
 
 #include "video_output_initialize.inc"
 
-void Check(bool angle_fails, bool gl_fails, bool enabled) {
+void Check(bool angle_fails, bool gl_fails, bool enabled, bool bind_fails = false) {
   scenario = {};
   scenario.angle_fails = angle_fails;
+  scenario.bind_fails = bind_fails;
   scenario.gl_fails = gl_fails;
   {
     VideoOutput output;
     output.configuration_.enable_hardware_acceleration = enabled;
     output.Initialize();
-    const bool hardware = enabled && !angle_fails && !gl_fails;
+    const bool hardware = enabled && !angle_fails && !bind_fails && !gl_fails;
     assert(bool(output.surface_manager_) == hardware);
     assert(bool(output.pixel_buffer_) == !hardware);
     assert(scenario.sw_attempts == (hardware ? 0 : 1));
-    assert(scenario.gl_attempts == (enabled && !angle_fails ? 1 : 0));
+    assert(scenario.gl_attempts == (enabled && !angle_fails && !bind_fails ? 1 : 0));
     assert(scenario.registrations == 1);
     assert(scenario.callbacks == 1);
   }
@@ -139,6 +141,7 @@ void Check(bool angle_fails, bool gl_fails, bool enabled) {
 int main() {
   Check(false, false, true);
   Check(true, false, true);
+  Check(false, false, true, true);
   Check(false, true, true);
   Check(false, false, false);
   for (const bool resize_fails : {false, true}) {

@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <iostream>
 #include <stdexcept>
 
 // Limit the frame size to 1080p in software rendering.
@@ -48,7 +49,7 @@ void VideoOutput::Render() {
   if (texture_id_) {
     // H/W
     if (surface_manager_ != nullptr) {
-      surface_manager_->Draw([&]() {
+      if (!surface_manager_->Draw([&]() {
         mpv_opengl_fbo fbo{
             0,
             surface_manager_->width(),
@@ -60,7 +61,7 @@ void VideoOutput::Render() {
             {MPV_RENDER_PARAM_INVALID, nullptr},
         };
         mpv_render_context_render(render_context_, params);
-      });
+      })) return;
     } else if (pixel_buffer_ != nullptr) {
       // S/W
       int32_t size[]{
@@ -89,8 +90,10 @@ void VideoOutput::Render() {
 
 void VideoOutput::SetTextureUpdateCallback(
     std::function<void(int64_t, int64_t, int64_t)> callback) {
-  texture_update_callback_ = callback;
-  texture_update_callback_(texture_id_, GetVideoWidth(), GetVideoHeight());
+  thread_pool_ref_->Post([this, callback = std::move(callback)] {
+    texture_update_callback_ = callback;
+    texture_update_callback_(texture_id_, GetVideoWidth(), GetVideoHeight());
+  }).get();
 }
 
 void VideoOutput::SetSize(std::optional<int64_t> width,

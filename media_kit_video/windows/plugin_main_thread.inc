@@ -27,19 +27,23 @@ LRESULT CALLBACK MediaKitVideoPlugin::MainThreadWindowProc(
   auto* owner = reinterpret_cast<MediaKitVideoPlugin*>(
       ::GetWindowLongPtrW(window, GWLP_USERDATA));
   if (message == kMainThreadTaskMessage && owner) {
-    std::queue<std::function<void()>> pending;
-    {
-      std::lock_guard<std::mutex> lock(owner->main_thread_tasks_mutex_);
-      pending.swap(owner->main_thread_tasks_);
-    }
-    while (!pending.empty()) {
-      auto task = std::move(pending.front());
-      pending.pop();
-      task();
-    }
+    owner->DrainMainThreadTasks();
     return 0;
   }
   return ::DefWindowProcW(window, message, wparam, lparam);
+}
+
+void MediaKitVideoPlugin::DrainMainThreadTasks() {
+  std::queue<std::function<void()>> pending;
+  {
+    std::lock_guard<std::mutex> lock(main_thread_tasks_mutex_);
+    pending.swap(main_thread_tasks_);
+  }
+  while (!pending.empty()) {
+    auto task = std::move(pending.front());
+    pending.pop();
+    task();
+  }
 }
 
 void MediaKitVideoPlugin::RunOnMainThread(std::function<void()> task) {

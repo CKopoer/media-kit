@@ -17,122 +17,90 @@
             << std::endl;                                             \
   return false
 
-#define CHECK_HRESULT(message) \
-  if (FAILED(hr)) {            \
-    FAIL(message);             \
+#define CHECK_HRESULT(message)            \
+  if (FAILED(hr)) {                       \
+    FAIL(message << " HRESULT=" << hr);   \
   }
 
-int ANGLESurfaceManager::instance_count_ = 0;
-
-ANGLESurfaceManager::ANGLESurfaceManager(int32_t width, int32_t height)
-    : width_(width), height_(height) {
-  mutex_ = ::CreateMutex(NULL, FALSE, NULL);
-  Create();
-  instance_count_++;
+ANGLESurfaceManager::ANGLESurfaceManager(int32_t width, int32_t height) {
+  if (!CreateEGLDisplay() || !UseAngleDevice() || !CreateEGLContext() ||
+      !SetSize(width, height)) {
+    CleanUp();
+    throw std::runtime_error("Unable to initialize the ANGLE render target.");
+  }
 }
 
 ANGLESurfaceManager::~ANGLESurfaceManager() {
-  CleanUp(true);
-  ::ReleaseMutex(mutex_);
-  ::CloseHandle(mutex_);
-  instance_count_--;
+  CleanUp();
 }
 
-void ANGLESurfaceManager::SetSize(int32_t width, int32_t height) {
-  if (width == width_ && height == height_) {
-    return;
+bool ANGLESurfaceManager::SetSize(int32_t width, int32_t height) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  if (width <= 0 || height <= 0) return false;
+  if (width == width_ && height == height_) return true;
+
+  Texture texture;
+  HANDLE handle = nullptr;
+  if (!CreateD3DTexture(width, height, texture, handle)) return false;
+  const auto candidate = CreateEGLSurface(width, height, handle);
+  if (candidate == EGL_NO_SURFACE) {
+    FAIL("eglCreatePbufferFromClientBuffer: " << eglGetError());
   }
+
+  // Test the replacement while the previous target and its COM owner are live.
+  // Another player's context can be current on this shared render thread.
+  const auto previous_context = eglGetCurrentContext();
+  const auto previous_display = eglGetCurrentDisplay();
+  const auto previous_draw = eglGetCurrentSurface(EGL_DRAW);
+  const auto previous_read = eglGetCurrentSurface(EGL_READ);
+  if (!eglMakeCurrent(display_, candidate, candidate, context_)) {
+    const auto error = eglGetError();
+    eglDestroySurface(display_, candidate);
+    FAIL("eglMakeCurrent (resize): " << error);
+  }
+  if (previous_context != context_ &&
+      !eglMakeCurrent(previous_context ? previous_display : display_,
+                      previous_draw, previous_read, previous_context)) {
+    const auto error = eglGetError();
+    MakeCurrent(false);
+    eglDestroySurface(display_, candidate);
+    FAIL("eglMakeCurrent (restore): " << error);
+  }
+  if (surface_ != EGL_NO_SURFACE) eglDestroySurface(display_, surface_);
+  surface_ = candidate;
+  render_texture_ = std::move(texture);
   width_ = width;
   height_ = height;
-  Create();
+  has_frame_ = false;
+  return true;
 }
 
 #include "angle_gpu_queue.inc"
 
-void ANGLESurfaceManager::MakeCurrent(bool value) {
-  if (value) {
-    eglMakeCurrent(display_, surface_, surface_, context_);
-  } else {
-    eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+bool ANGLESurfaceManager::MakeCurrent(bool value) {
+  if (!value && eglGetCurrentContext() != context_) return true;
+  const auto surface = value ? surface_ : EGL_NO_SURFACE;
+  if (!eglMakeCurrent(display_, surface, surface,
+                      value ? context_ : EGL_NO_CONTEXT)) {
+    FAIL("eglMakeCurrent: " << eglGetError());
   }
+  return true;
 }
 
-void ANGLESurfaceManager::Create() {
-  CleanUp(false);
-  if (!CreateEGLDisplay()) {
-    throw std::runtime_error("Unable to create ANGLE EGL display.");
+void ANGLESurfaceManager::CleanUp() {
+  if (context_ != EGL_NO_CONTEXT) {
+    MakeCurrent(false);
+    if (surface_ != EGL_NO_SURFACE) eglDestroySurface(display_, surface_);
+    eglDestroyContext(display_, context_);
   }
-  if (!CreateD3DTexture()) {
-    throw std::runtime_error("Unable to create Windows Direct3D device.");
-  }
-  if (!CreateAndBindEGLSurface()) {
-    throw std::runtime_error("Unable to create ANGLE EGL surface.");
-    return;
-  }
-  if (internal_handle_ == nullptr) {
-    throw std::runtime_error("Unable to retrieve Direct3D shared HANDLE.");
-    return;
-  }
+  // Flutter may share the EGL display. Release only our context and surface.
 }
 
-void ANGLESurfaceManager::CleanUp(bool release_context) {
-  if (display_ != EGL_NO_DISPLAY) {
-    // Unbind before destroying the old draw surface. Keeping context_ current
-    // without a surface requires EGL_KHR_surfaceless_context unnecessarily.
-    eglMakeCurrent(display_, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-    if (surface_ != EGL_NO_SURFACE) {
-      eglDestroySurface(display_, surface_);
-      surface_ = EGL_NO_SURFACE;
-    }
-  }
-  if (release_context) {
-    if (display_ != EGL_NO_DISPLAY && context_ != EGL_NO_CONTEXT) {
-      eglDestroyContext(display_, context_);
-      context_ = EGL_NO_CONTEXT;
-    }
-    // EGL's default display can also belong to Flutter. Contexts and surfaces
-    // are released above; do not terminate another component's live display.
-    display_ = EGL_NO_DISPLAY;
-    // Release D3D device & context if the instance is being destroyed.
-    if (d3d_11_device_context_) {
-      d3d_11_device_context_->Release();
-      d3d_11_device_context_ = nullptr;
-    }
-    if (d3d_11_device_) {
-      d3d_11_device_->Release();
-      d3d_11_device_ = nullptr;
-    }
-  }
-  // Release D3D 11 texture(s).
-  if (internal_d3d_11_texture_2D_) {
-    internal_d3d_11_texture_2D_->Release();
-    internal_d3d_11_texture_2D_ = nullptr;
-  }
-}
-
-bool ANGLESurfaceManager::CreateD3DTexture() {
-  // Cross-device producer writes cannot be ordered with a timed-out copy.
-  // If ANGLE cannot expose its protected D3D11 queue, use VideoOutput's existing
-  // software-rendering fallback instead of creating an unrelated D3D11 device.
-  if (d3d_11_device_ == nullptr && !UseAngleDevice()) {
-    FAIL("A synchronized ANGLE D3D11 device is unavailable");
-  }
-  has_frame_ = false;
-
-  Microsoft::WRL::ComPtr<IDXGIDevice> dxgi_device = nullptr;
-  auto dxgi_device_success = d3d_11_device_->QueryInterface(
-      __uuidof(IDXGIDevice), (void**)&dxgi_device);
-  if (SUCCEEDED(dxgi_device_success) && dxgi_device != nullptr) {
-    dxgi_device->SetGPUThreadPriority(5);  // Must be in interval [-7, 7].
-  }
-
-  auto level = d3d_11_device_->GetFeatureLevel();
-  std::cout << "media_kit: ANGLESurfaceManager: Direct3D Feature Level: "
-            << (((unsigned)level) >> 12) << "_"
-            << ((((unsigned)level) >> 8) & 0xf) << std::endl;
-  auto d3d11_texture2D_desc = D3D11_TEXTURE2D_DESC{0};
-  d3d11_texture2D_desc.Width = width_;
-  d3d11_texture2D_desc.Height = height_;
+bool ANGLESurfaceManager::CreateD3DTexture(int32_t width, int32_t height,
+                                           Texture& texture, HANDLE& handle) {
+  auto d3d11_texture2D_desc = D3D11_TEXTURE2D_DESC{};
+  d3d11_texture2D_desc.Width = width;
+  d3d11_texture2D_desc.Height = height;
   d3d11_texture2D_desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
   d3d11_texture2D_desc.MipLevels = 1;
   d3d11_texture2D_desc.ArraySize = 1;
@@ -146,19 +114,16 @@ bool ANGLESurfaceManager::CreateD3DTexture() {
 
   // Only the private render target is writable. Read() publishes completed,
   // immutable snapshots for Flutter, whose GPU may still sample older frames.
-  // Internal.
   auto hr = d3d_11_device_->CreateTexture2D(&d3d11_texture2D_desc, nullptr,
-                                            &internal_d3d_11_texture_2D_);
+                                            texture.GetAddressOf());
   CHECK_HRESULT("ID3D11Device::CreateTexture2D");
   auto resource = Microsoft::WRL::ComPtr<IDXGIResource>{};
-  hr = internal_d3d_11_texture_2D_.As(&resource);
+  hr = texture.As(&resource);
   CHECK_HRESULT("ID3D11Texture2D::As");
   // Retrieve the shared |HANDLE| for interop.
-  hr = resource->GetSharedHandle(&internal_handle_);
+  hr = resource->GetSharedHandle(&handle);
   CHECK_HRESULT("IDXGIResource::GetSharedHandle");
-  internal_d3d_11_texture_2D_->AddRef();
-
-  return true;
+  return handle != nullptr;
 }
 
 bool ANGLESurfaceManager::CreateEGLDisplay() {
@@ -195,37 +160,29 @@ bool ANGLESurfaceManager::CreateEGLDisplay() {
   return true;
 }
 
-bool ANGLESurfaceManager::CreateAndBindEGLSurface() {
-  // Do not create |context_| again, likely due to |Resize|.
-  if (context_ == EGL_NO_CONTEXT) {
-    // First time from the constructor itself.
-    auto count = 0;
-    auto result = eglChooseConfig(display_, kEGLConfigurationAttributes,
-                                  &config_, 1, &count);
-    if (result == EGL_FALSE || count == 0) {
-      FAIL("eglChooseConfig");
-    }
-    context_ = eglCreateContext(display_, config_, EGL_NO_CONTEXT,
-                                kEGLContextAttributes);
-    if (context_ == EGL_NO_CONTEXT) {
-      FAIL("eglCreateContext");
-    }
+bool ANGLESurfaceManager::CreateEGLContext() {
+  EGLint count = 0;
+  if (!eglChooseConfig(display_, kEGLConfigurationAttributes, &config_, 1,
+                       &count) || count == 0) {
+    FAIL("eglChooseConfig: " << eglGetError());
   }
-  EGLint buffer_attributes[] = {
-      EGL_WIDTH,          width_,         EGL_HEIGHT,         height_,
+  context_ = eglCreateContext(display_, config_, EGL_NO_CONTEXT,
+                              kEGLContextAttributes);
+  if (context_ == EGL_NO_CONTEXT) {
+    FAIL("eglCreateContext: " << eglGetError());
+  }
+  return true;
+}
+
+EGLSurface ANGLESurfaceManager::CreateEGLSurface(int32_t width, int32_t height,
+                                                HANDLE handle) {
+  const EGLint attributes[] = {
+      EGL_WIDTH,          width,          EGL_HEIGHT,         height,
       EGL_TEXTURE_TARGET, EGL_TEXTURE_2D, EGL_TEXTURE_FORMAT, EGL_TEXTURE_RGBA,
       EGL_NONE,
   };
-  surface_ = eglCreatePbufferFromClientBuffer(
-      display_, EGL_D3D_TEXTURE_2D_SHARE_HANDLE_ANGLE, internal_handle_,
-      config_, buffer_attributes);
-  if (surface_ == EGL_NO_SURFACE) {
-    FAIL("eglCreatePbufferFromClientBuffer");
-  }
-  // This is the producer's default framebuffer, made current by Draw().
-  // eglBindTexImage is for a consumer sampling a pbuffer: EGL forbids writes
-  // to that surface until eglReleaseTexImage. In particular, binding here
-  // after the first decoded-size resize leaves subsequent mpv draws undefined.
-  // Flutter imports the completed D3D11 snapshot in its own EGL context.
-  return true;
+  // The pbuffer is mpv's writable framebuffer. Flutter samples a snapshot.
+  return eglCreatePbufferFromClientBuffer(
+      display_, EGL_D3D_TEXTURE_2D_SHARE_HANDLE_ANGLE, handle, config_,
+      attributes);
 }

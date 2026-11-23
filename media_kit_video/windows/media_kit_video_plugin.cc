@@ -32,6 +32,9 @@ MediaKitVideoPlugin::MediaKitVideoPlugin(
 }
 
 MediaKitVideoPlugin::~MediaKitVideoPlugin() {
+  channel_->SetMethodCallHandler(nullptr);
+  video_output_manager_.reset();
+  DrainMainThreadTasks();
   ::DestroyWindow(task_window_);
 }
 #include "plugin_main_thread.inc"
@@ -71,48 +74,51 @@ void MediaKitVideoPlugin::HandleMethodCall(
         std::move(result));
     video_output_manager_->Create(
         handle_value, configuration_value,
-        [this, channel_ptr = channel_.get(), handle = handle_value](
+        [this, handle = handle_value](
             auto id, auto width, auto height) {
-          RunOnMainThread([channel_ptr, handle, id, width, height] {
-          channel_ptr->InvokeMethod(
-              "VideoOutput.Resize",
-              std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
-                  {
-                      flutter::EncodableValue("handle"),
-                      flutter::EncodableValue(handle),
-                  },
-                  {
-                      flutter::EncodableValue("id"),
-                      flutter::EncodableValue(id),
-                  },
-                  {
-                      flutter::EncodableValue("rect"),
-                      flutter::EncodableValue(flutter::EncodableMap{
-                          {
-                              flutter::EncodableValue("left"),
-                              flutter::EncodableValue(0),
-                          },
-                          {
-                              flutter::EncodableValue("top"),
-                              flutter::EncodableValue(0),
-                          },
-                          {
-                              flutter::EncodableValue("width"),
-                              flutter::EncodableValue(width),
-                          },
-                          {
-                              flutter::EncodableValue("height"),
-                              flutter::EncodableValue(height),
-                          },
-                      }),
-                  },
-              }),
-              nullptr);
+          RunOnMainThread([this, handle, id, width, height] {
+            if (!video_output_manager_) return;
+            channel_->InvokeMethod(
+                "VideoOutput.Resize",
+                std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
+                    {
+                        flutter::EncodableValue("handle"),
+                        flutter::EncodableValue(handle),
+                    },
+                    {
+                        flutter::EncodableValue("id"),
+                        flutter::EncodableValue(id),
+                    },
+                    {
+                        flutter::EncodableValue("rect"),
+                        flutter::EncodableValue(flutter::EncodableMap{
+                            {
+                                flutter::EncodableValue("left"),
+                                flutter::EncodableValue(0),
+                            },
+                            {
+                                flutter::EncodableValue("top"),
+                                flutter::EncodableValue(0),
+                            },
+                            {
+                                flutter::EncodableValue("width"),
+                                flutter::EncodableValue(width),
+                            },
+                            {
+                                flutter::EncodableValue("height"),
+                                flutter::EncodableValue(height),
+                            },
+                        }),
+                    },
+                }),
+                nullptr);
           });
         },
         [this, reply](bool created) {
-          RunOnMainThread([reply, created] {
-            if (created) {
+          RunOnMainThread([this, reply, created] {
+            if (!video_output_manager_) {
+              reply->Error("video_output_closed", "The video plugin is shutting down.");
+            } else if (created) {
               reply->Success(flutter::EncodableValue(std::monostate{}));
             } else {
               reply->Error("video_output_initialization_failed",

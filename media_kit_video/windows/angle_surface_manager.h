@@ -28,6 +28,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <mutex>
 
 // |ANGLESurfaceManager| provides an abstraction around ANGLE to easily draw
 // OpenGL ES 2.0 content & read as D3D 11 texture using shared |HANDLE|.
@@ -52,9 +53,9 @@ class ANGLESurfaceManager {
 
   ~ANGLESurfaceManager();
 
-  void SetSize(int32_t width, int32_t height);
+  bool SetSize(int32_t width, int32_t height);
 
-  void Draw(std::function<void()> callback);
+  bool Draw(std::function<void()> callback);
 
   HANDLE Read();
   bool HasFrame() const { return has_frame_; }
@@ -63,36 +64,31 @@ class ANGLESurfaceManager {
     return frame && frame->handle == handle ? frame->texture : nullptr;
   }
 
-  void MakeCurrent(bool value);
+  bool MakeCurrent(bool value);
 
  private:
   void SwapBuffers();
 
-  void Create();
-
-  void CleanUp(bool release_context);
-
-  bool CreateD3DTexture();
+  void CleanUp();
+  using Texture = Microsoft::WRL::ComPtr<ID3D11Texture2D>;
+  bool CreateD3DTexture(int32_t width, int32_t height, Texture& texture,
+                        HANDLE& handle);
   bool UseAngleDevice();
-
   bool CreateEGLDisplay();
+  bool CreateEGLContext();
+  EGLSurface CreateEGLSurface(int32_t width, int32_t height, HANDLE handle);
 
-  bool CreateAndBindEGLSurface();
-
-  int32_t width_ = 1;
-  int32_t height_ = 1;
-  HANDLE internal_handle_ = nullptr;
+  int32_t width_ = 0;
+  int32_t height_ = 0;
   media_kit::D3D11TextureSnapshot snapshot_;
 
   // Sync |Draw| & |Read| calls.
-  HANDLE mutex_ = nullptr;
+  std::mutex mutex_;
   // D3D 11
   bool has_frame_ = false;
-  bool uses_angle_device_ = false;
   uint64_t draw_revision_ = 0;
-  ID3D11Device* d3d_11_device_ = nullptr;
-  ID3D11DeviceContext* d3d_11_device_context_ = nullptr;
-  Microsoft::WRL::ComPtr<ID3D11Texture2D> internal_d3d_11_texture_2D_;
+  Microsoft::WRL::ComPtr<ID3D11Device> d3d_11_device_;
+  Texture render_texture_;
   // ANGLE
   EGLSurface surface_ = EGL_NO_SURFACE;
   EGLDisplay display_ = EGL_NO_DISPLAY;
@@ -142,8 +138,6 @@ class ANGLESurfaceManager {
       EGL_NONE,
   };
 
-  // Number of active instances of ANGLESurfaceManager.
-  static int32_t instance_count_;
 };
 
 #endif  // ANGLE_SURFACE_MANAGER_H_

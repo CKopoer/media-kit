@@ -17,10 +17,9 @@ void VideoOutputManager::Create(
     VideoOutputConfiguration configuration,
     std::function<void(int64_t, int64_t, int64_t)> texture_update_callback,
     std::function<void(bool)> on_created) {
-  std::thread([=]() {
+  management_tasks_.Post([=] {
     bool created = false;
     try {
-      std::lock_guard<std::mutex> lock(mutex_);
       if (video_outputs_.find(handle) == video_outputs_.end()) {
         auto instance = std::make_unique<VideoOutput>(
             handle, configuration, registrar_, thread_pool_.get());
@@ -29,42 +28,37 @@ void VideoOutputManager::Create(
       }
       created = true;
     } catch (...) {
-      // An initialization failure must reject Create instead of terminating
-      // this detached thread or leaving Dart waiting for a texture forever.
+      // An initialization failure must reject Create instead of
+      // leaving Dart waiting for a texture forever.
     }
     on_created(created);
-  }).detach();
+  });
 }
 
 void VideoOutputManager::SetSize(int64_t handle,
                                  std::optional<int64_t> width,
                                  std::optional<int64_t> height) {
-  std::thread([=]() {
-    std::lock_guard<std::mutex> lock(mutex_);
+  management_tasks_.Post([=] {
     if (video_outputs_.find(handle) != video_outputs_.end()) {
       video_outputs_[handle]->SetSize(width, height);
     }
-  }).detach();
+  });
 }
 
 void VideoOutputManager::SetViewportSize(
     int64_t handle, std::optional<int64_t> width,
     std::optional<int64_t> height, uint64_t revision) {
-  std::thread([=]() {
-    std::lock_guard<std::mutex> lock(mutex_);
+  management_tasks_.Post([=] {
     const auto output = video_outputs_.find(handle);
     if (output != video_outputs_.end()) {
       output->second->SetViewportSize(width, height, revision);
     }
-  }).detach();
+  });
 }
 
 #include "video_output_manager_dispose.inc"
 
 VideoOutputManager::~VideoOutputManager() {
-  std::lock_guard<std::mutex> lock(mutex_);
-  // |VideoOutput| destructor will do the relevant cleanup.
-  video_outputs_.clear();
-  // This destructor is only called when the plugin is being destroyed i.e. the
-  // application is being closed. So, doesn't really matter on the other hand.
+  // All accepted calls and their completion callbacks precede this barrier.
+  management_tasks_.Post([this] { video_outputs_.clear(); }).get();
 }

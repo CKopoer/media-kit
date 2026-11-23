@@ -48,7 +48,6 @@ class VideoOutputManager {
   ~VideoOutputManager();
 
  private:
-  std::mutex mutex_ = std::mutex();
   // All the operations involving ANGLE or EGL or libmpv must be performed on
   // same single thread to prevent any race conditions or invalid ANGLE usage.
   // Not doing so results in access violations & crashes.
@@ -82,6 +81,9 @@ class VideoOutputManager {
   std::unique_ptr<ThreadPool> thread_pool_ = std::make_unique<ThreadPool>(1);
   flutter::PluginRegistrarWindows* registrar_ = nullptr;
   std::unordered_map<int64_t, std::unique_ptr<VideoOutput>> video_outputs_ = {};
+  // Management may wait for rendering or Flutter to release a texture. Keep
+  // this FIFO separate from the rendering worker that satisfies those waits.
+  ThreadPool management_tasks_{1};
 };
 
 #endif  // VIDEO_OUTPUT_MANAGER_H_
