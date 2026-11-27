@@ -54,29 +54,29 @@
       "library": "libmpv.so.2"
     },
     "ios_arm64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-output-2026-11-27/bilisail-edr-ios.tar.gz",
-      "sha256": "5946fb4008aa9745e257cd396ff567248eddf109321a8c740450480fd6562c67",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-continuity-2026-11-27/bilisail-edr-ios.tar.gz",
+      "sha256": "2b316b156a5ffc78224339bc0fbc12a7091888c2fb4cd212880442c3df43b2e4",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "ios_x64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-output-2026-11-27/bilisail-edr-ios.tar.gz",
-      "sha256": "5946fb4008aa9745e257cd396ff567248eddf109321a8c740450480fd6562c67",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-continuity-2026-11-27/bilisail-edr-ios.tar.gz",
+      "sha256": "2b316b156a5ffc78224339bc0fbc12a7091888c2fb4cd212880442c3df43b2e4",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "macos_arm64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-output-2026-11-27/bilisail-edr-macos.tar.gz",
-      "sha256": "b74ca94018cbf713e0a568c1a40fdf2c3c6a97f705f225ebadd3d692e28c2286",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-continuity-2026-11-27/bilisail-edr-macos.tar.gz",
+      "sha256": "cfed4d3894fbb827c59c8acbb31156c5ddafb7e4d27c734279fb3b355a5ecb80",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "macos_x64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-output-2026-11-27/bilisail-edr-macos.tar.gz",
-      "sha256": "b74ca94018cbf713e0a568c1a40fdf2c3c6a97f705f225ebadd3d692e28c2286",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-continuity-2026-11-27/bilisail-edr-macos.tar.gz",
+      "sha256": "cfed4d3894fbb827c59c8acbb31156c5ddafb7e4d27c734279fb3b355a5ecb80",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
