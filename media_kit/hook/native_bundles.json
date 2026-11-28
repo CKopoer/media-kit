@@ -54,29 +54,29 @@
       "library": "libmpv.so.2"
     },
     "ios_arm64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-continuity-2026-11-27-r3/bilisail-edr-ios.tar.gz",
-      "sha256": "0ad941b93a47eaf09eb0a5dc760278eecb66ffb69f7a992d96b484efeed64966",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-spatial-audio-2026-11-28/bilisail-edr-ios.tar.gz",
+      "sha256": "cc01789de961568a47de51936db852456d606f938e92aa1cec7bd02f6ccc4bcc",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "ios_x64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-continuity-2026-11-27-r3/bilisail-edr-ios.tar.gz",
-      "sha256": "0ad941b93a47eaf09eb0a5dc760278eecb66ffb69f7a992d96b484efeed64966",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-spatial-audio-2026-11-28/bilisail-edr-ios.tar.gz",
+      "sha256": "cc01789de961568a47de51936db852456d606f938e92aa1cec7bd02f6ccc4bcc",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "macos_arm64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-continuity-2026-11-27-r3/bilisail-edr-macos.tar.gz",
-      "sha256": "5902584ab8916c97713586170b08137da9513956ac2c2eb29035027175679e4c",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-spatial-audio-2026-11-28/bilisail-edr-macos.tar.gz",
+      "sha256": "22a0a09eced6f8b7526d961faa9a22212618a69fb78f43406660674433751e95",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "macos_x64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-continuity-2026-11-27-r3/bilisail-edr-macos.tar.gz",
-      "sha256": "5902584ab8916c97713586170b08137da9513956ac2c2eb29035027175679e4c",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-spatial-audio-2026-11-28/bilisail-edr-macos.tar.gz",
+      "sha256": "22a0a09eced6f8b7526d961faa9a22212618a69fb78f43406660674433751e95",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
