@@ -68,15 +68,15 @@
       "xcframework": true
     },
     "macos_arm64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-dependent-2026-11-28/bilisail-edr-macos.tar.gz",
-      "sha256": "b4938fd61d5782ab7e3614190f27bef7f0ce399ecc0ca37bc01b6708afadd8e4",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/macos-coreaudio-route-2026-11-29/bilisail-edr-macos.tar.gz",
+      "sha256": "fc8b58182fb47e2cd3dc2e145f45d1d4ee016bb8e81a2aefed87546f428ce02e",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "macos_x64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-dependent-2026-11-28/bilisail-edr-macos.tar.gz",
-      "sha256": "b4938fd61d5782ab7e3614190f27bef7f0ce399ecc0ca37bc01b6708afadd8e4",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/macos-coreaudio-route-2026-11-29/bilisail-edr-macos.tar.gz",
+      "sha256": "fc8b58182fb47e2cd3dc2e145f45d1d4ee016bb8e81a2aefed87546f428ce02e",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
