@@ -54,15 +54,15 @@
       "library": "libmpv.so.2"
     },
     "ios_arm64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-dependent-2026-11-28/bilisail-edr-ios.tar.gz",
-      "sha256": "2e452349f1ac2d4fe9f625fd61c39d963ee6000c3a5204b1536a83e047214651",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/ios-audiounit-route-2026-11-29/bilisail-edr-ios.tar.gz",
+      "sha256": "d219bc27d2b80292d5932bb831d0f8b8c3d6d3ec065c0d88562dfc7c4d884f95",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "ios_x64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-joc-dependent-2026-11-28/bilisail-edr-ios.tar.gz",
-      "sha256": "2e452349f1ac2d4fe9f625fd61c39d963ee6000c3a5204b1536a83e047214651",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/ios-audiounit-route-2026-11-29/bilisail-edr-ios.tar.gz",
+      "sha256": "d219bc27d2b80292d5932bb831d0f8b8c3d6d3ec065c0d88562dfc7c4d884f95",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
