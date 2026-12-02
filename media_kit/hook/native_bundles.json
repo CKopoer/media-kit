@@ -54,29 +54,29 @@
       "library": "libmpv.so.2"
     },
     "ios_arm64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/ios-audiounit-route-2026-11-29/bilisail-edr-ios.tar.gz",
-      "sha256": "d219bc27d2b80292d5932bb831d0f8b8c3d6d3ec065c0d88562dfc7c4d884f95",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-videotoolbox-dovi-2026-12-03/bilisail-edr-ios.tar.gz",
+      "sha256": "b038c3350ca0b69e436c993268337df8341d9da409d5fd49d404f7d90af5b120",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "ios_x64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/ios-audiounit-route-2026-11-29/bilisail-edr-ios.tar.gz",
-      "sha256": "d219bc27d2b80292d5932bb831d0f8b8c3d6d3ec065c0d88562dfc7c4d884f95",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-videotoolbox-dovi-2026-12-03/bilisail-edr-ios.tar.gz",
+      "sha256": "b038c3350ca0b69e436c993268337df8341d9da409d5fd49d404f7d90af5b120",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "macos_arm64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/macos-coreaudio-route-2026-11-29/bilisail-edr-macos.tar.gz",
-      "sha256": "fc8b58182fb47e2cd3dc2e145f45d1d4ee016bb8e81a2aefed87546f428ce02e",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-videotoolbox-dovi-2026-12-03/bilisail-edr-macos.tar.gz",
+      "sha256": "4af9d93b8fe3c4f55ec8d19dd6d6bb7fedb9e144ebac0153ebb50bce5a412db0",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
     },
     "macos_x64": {
-      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/macos-coreaudio-route-2026-11-29/bilisail-edr-macos.tar.gz",
-      "sha256": "fc8b58182fb47e2cd3dc2e145f45d1d4ee016bb8e81a2aefed87546f428ce02e",
+      "url": "https://github.com/CKopoer/libmpv-darwin-build/releases/download/apple-videotoolbox-dovi-2026-12-03/bilisail-edr-macos.tar.gz",
+      "sha256": "4af9d93b8fe3c4f55ec8d19dd6d6bb7fedb9e144ebac0153ebb50bce5a412db0",
       "format": "tar.gz",
       "library": "Mpv",
       "xcframework": true
