@@ -30,14 +30,14 @@
       "library": "libmpv.so"
     },
     "windows_arm64": {
-      "url": "https://github.com/CKopoer/libmpv-win32-video-cmake/releases/download/windows-ddp-2026-11-25/mpv-dev-windows-arm64.zip",
-      "sha256": "dc7dd1e8505f18d47d7f5373a980603e1ff7eb231ee78a9d16559e69e51a328c",
+      "url": "https://github.com/CKopoer/libmpv-win32-video-cmake/releases/download/windows-ddp-ffmpeg-9.1-2026-12-06/mpv-dev-windows-arm64.zip",
+      "sha256": "9523f62d16d07cc1ef41c3682d139eb5f0ae145565357c56571443f901121612",
       "format": "zip",
       "library": "libmpv-2.dll"
     },
     "windows_x64": {
-      "url": "https://github.com/CKopoer/libmpv-win32-video-cmake/releases/download/windows-ddp-2026-11-25/mpv-dev-windows-x64.zip",
-      "sha256": "9468eb761f58e6f9397f5962f05c0712c643f7584e019e95181caf785192725a",
+      "url": "https://github.com/CKopoer/libmpv-win32-video-cmake/releases/download/windows-ddp-ffmpeg-9.1-2026-12-06/mpv-dev-windows-x64.zip",
+      "sha256": "25d58df76b80e5f3044f892a8709f0f86ce6964b3c353d42ba93564575e0a12f",
       "format": "zip",
       "library": "libmpv-2.dll"
     },
