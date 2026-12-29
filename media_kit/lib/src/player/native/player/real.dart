@@ -175,12 +175,12 @@ class NativePlayer extends PlatformPlayer {
       // Enter paused state.
       await _setPropertyFlag('pause', true);
 
-      if (playlist.any((media) => media.uri.startsWith('fd://'))) {
-        // The fd:// scheme is used to reference content:// URIs on Android.
-        // The loadlist command does not support this by default, yielding "Refusing to load potentially unsafe URL from a playlist."
-        // So, we fallback to loading each file individually.
-        for (int i = 0; i < playlist.length; i++) {
-          await _command(['loadfile', playlist[i].uri, 'append']);
+      // A single entry (including edl://) needs no writable temp directory.
+      // Android fd:// entries must also bypass loadlist's URL restrictions.
+      if (playlist.length <= 1 ||
+          playlist.any((media) => media.uri.startsWith('fd://'))) {
+        for (final media in playlist) {
+          await _command(['loadfile', media.uri, 'append'], throwOnError: true);
         }
       } else {
         final file = await TempFile.create();
@@ -192,11 +192,11 @@ class NativePlayer extends PlatformPlayer {
 
         await file.write_(list);
 
-        await _command(['loadlist', file.path, 'append']);
-
-        Future.delayed(const Duration(seconds: 5), () {
-          file.delete_();
-        });
+        try {
+          await _command(['loadlist', file.path, 'append'], throwOnError: true);
+        } finally {
+          Future.delayed(const Duration(seconds: 5), file.delete_);
+        }
       }
 
       // If [play] is `true`, then exit paused state.
@@ -2406,7 +2406,7 @@ class NativePlayer extends PlatformPlayer {
     }
   }
 
-  Future<void> _command(List<String> args) async {
+  Future<void> _command(List<String> args, {bool throwOnError = false}) async {
     _checkNativeHandle();
     final pointers = args.map((e) => e.toNativeUtf8()).toList();
     final arr = calloc<Pointer<Utf8>>(args.length + 1);
@@ -2414,6 +2414,7 @@ class NativePlayer extends PlatformPlayer {
       for (int i = 0; i < args.length; i++) {
         arr[i] = pointers[i];
       }
+      final int result;
       if (configuration.async) {
         final requestNumber = _asyncRequestNumber++;
         final completer = _commandRequests[requestNumber] = Completer<int>();
@@ -2423,16 +2424,20 @@ class NativePlayer extends PlatformPlayer {
             requestNumber,
             arr.cast(),
           );
-          final result = immediate < 0 ? immediate : await completer.future;
-          _logError(result, '_command(${args.join(', ')})');
+          result = immediate < 0 ? immediate : await completer.future;
         } finally {
           _commandRequests.remove(requestNumber);
         }
       } else {
-        _logError(
-          mpv.mpv_command(ctx, arr.cast()),
-          '_command(${args.join(', ')})',
-        );
+        result = mpv.mpv_command(ctx, arr.cast());
+      }
+      // A rejected load never starts a file, so there is no END_FILE to await.
+      // Keep media URLs and paths out of the error.
+      if (result < 0) {
+        if (throwOnError) {
+          throw StateError('mpv ${args.first} failed ($result)');
+        }
+        _logError(result, '_command(${args.join(', ')})');
       }
     } finally {
       calloc.free(arr);

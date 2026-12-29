@@ -44,6 +44,46 @@ void main() {
   tearDownAll(() => directory.delete(recursive: true));
 
   for (final asynchronous in [true, false]) {
+    test(
+      'single entries need no temporary playlist (async=$asynchronous)',
+      () async {
+        final player = Player(
+          configuration: PlayerConfiguration(async: asynchronous),
+        );
+        addTearDown(player.dispose);
+        final native = player.platform! as NativePlayer;
+        const start = Duration(milliseconds: 50);
+        final media = Media(source, start: start);
+        final entries = [
+          media,
+          Playlist([media]),
+        ];
+        for (final entry in entries) {
+          final loaded = player.stream.duration.firstWhere(
+            (d) => d > Duration.zero,
+          );
+          await IOOverrides.runZoned(
+            () => player.open(entry, play: false),
+            getSystemTempDirectory: () =>
+                throw StateError('No temporary directory'),
+          );
+          await loaded.timeout(const Duration(seconds: 10));
+          expect(await native.getProperty('playlist-count'), '1');
+          expect(await native.getProperty('playlist-pos'), '0');
+          expect(await native.getProperty('pause'), 'yes');
+          expect(
+            double.parse(await native.getProperty('start')),
+            closeTo(0.05, 0.001),
+          );
+          final advanced = player.stream.position.firstWhere(
+            (position) => position > start,
+          );
+          await player.play();
+          await advanced.timeout(const Duration(seconds: 10));
+        }
+      },
+    );
+
     test('playback and repeated disposal (async=$asynchronous)', () async {
       for (var i = 0; i < 3; i++) {
         final player = Player(
@@ -62,6 +102,27 @@ void main() {
       }
     });
   }
+
+  test('multi-entry playlists retain order and the requested index', () async {
+    final player = Player();
+    addTearDown(player.dispose);
+    final native = player.platform! as NativePlayer;
+    final loaded = player.stream.duration.firstWhere((d) => d > Duration.zero);
+    await player.open(
+      Playlist([Media(picture), Media(source)], index: 1),
+      play: false,
+    );
+    await loaded.timeout(const Duration(seconds: 10));
+    expect(await native.getProperty('playlist-count'), '2');
+    expect(await native.getProperty('playlist-pos'), '1');
+    expect(
+      await FileSystemEntity.identical(
+        await native.getProperty('path'),
+        source,
+      ),
+      isTrue,
+    );
+  });
 
   test('dispose while initialization is pending', () async {
     final player = Player();
